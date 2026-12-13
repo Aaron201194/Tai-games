@@ -2,44 +2,56 @@
 <!-- Created with https://packager.turbowarp.org/ -->
 <html>
 <head>
-  <script>
+<script>
 (function () {
-  // 1. Intercept TurboWarp's data: URI extension loader so Discord CSP doesn't block it
-  const origAppendChild = Node.prototype.appendChild;
-  const origInsertBefore = Node.prototype.insertBefore;
+  // 1. Intercept fetch() for data:application/javascript URLs (used by newer TurboWarp Packager)
+  const origFetch = window.fetch;
+  window.fetch = function (input, init) {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (url.startsWith('data:application/javascript')) {
+      const comma = url.indexOf(',');
+      const raw = url.slice(comma + 1);
+      const code = url.includes(';base64,') ? atob(raw) : decodeURIComponent(raw);
+      return Promise.resolve(new Response(code, {
+        status: 200,
+        headers: { 'Content-Type': 'application/javascript' }
+      }));
+    }
+    return origFetch.apply(this, arguments);
+  };
 
-  function patchScriptNode(node) {
+  // 2. Intercept <script src="data:application/javascript,...">
+  const origAppend = Node.prototype.appendChild;
+  const origInsert = Node.prototype.insertBefore;
+
+  function convertDataScript(node) {
     if (
       node &&
       node.tagName === 'SCRIPT' &&
       typeof node.src === 'string' &&
       node.src.startsWith('data:application/javascript')
     ) {
-      const commaIdx = node.src.indexOf(',');
-      if (commaIdx !== -1) {
-        const encoded = node.src.slice(commaIdx + 1);
-        const code = node.src.includes(';base64,')
-          ? atob(encoded)
-          : decodeURIComponent(encoded);
+      const comma = node.src.indexOf(',');
+      const raw = node.src.slice(comma + 1);
+      const code = node.src.includes(';base64,') ? atob(raw) : decodeURIComponent(raw);
 
-        const inlineScript = document.createElement('script');
-        inlineScript.textContent = code;
-        const onload = node.onload;
-        setTimeout(() => {
-          if (typeof onload === 'function') onload.call(node, new Event('load'));
-        }, 0);
-        return inlineScript;
-      }
+      const s = document.createElement('script');
+      s.textContent = code;
+      // Fire load AFTER the synchronous inline script finishes executing
+      queueMicrotask(() => {
+        node.dispatchEvent(new Event('load'));
+        if (typeof node.onload === 'function') node.onload(new Event('load'));
+      });
+      return s;
     }
     return node;
   }
 
   Node.prototype.appendChild = function (child) {
-    return origAppendChild.call(this, patchScriptNode(child));
+    return origAppend.call(this, convertDataScript(child));
   };
-
   Node.prototype.insertBefore = function (newNode, refNode) {
-    return origInsertBefore.call(this, patchScriptNode(newNode), refNode);
+    return origInsert.call(this, convertDataScript(newNode), refNode);
   };
 })();
 </script>
