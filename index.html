@@ -2,7 +2,6 @@
 <!-- Created with https://packager.turbowarp.org/ -->
 <html>
 <head>
-<script src="./csp-fix.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <!-- We only include this to explicitly loosen the CSP of various packager environments. It does not provide any security. -->
@@ -225,7 +224,7 @@
       scaffolding.setAccentColor("#ff4c4c");
 
       try {
-        scaffolding.addCloudProvider(new Scaffolding.Cloud.WebSocketProvider(["wss://clouddata.turbowarp.org","wss://clouddata.turbowarp.xyz"], "p4-@Act.sb3"));
+        scaffolding.addCloudProvider(new Scaffolding.Cloud.WebSocketProvider("https://1574989153496604762.discordsays.com/cloud", "p4-@Act.sb3"));
       } catch (error) {
         console.error(error);
       }
