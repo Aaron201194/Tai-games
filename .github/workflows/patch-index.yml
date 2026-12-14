@@ -1,0 +1,54 @@
+name: Patch index.html Line 5
+
+on:
+  # Runs automatically whenever you upload/push a new index.html
+  push:
+    paths:
+      - 'index.html'
+  # Lets you manually change line 5's text from the Actions tab anytime
+  workflow_dispatch:
+    inputs:
+      line5_text:
+        description: 'Text to put at line 5 of index.html'
+        required: true
+        default: '  <script src="./csp-fix.js"></script>'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Insert or update line 5 in index.html
+        env:
+          LINE_TEXT: ${{ github.event.inputs.line5_text || '  <script src="./csp-fix.js"></script>' }}
+        run: |
+          python3 - << 'EOF'
+          import os
+
+          line_text = os.environ["LINE_TEXT"]
+          with open("index.html", "r", encoding="utf-8") as f:
+              lines = f.read().splitlines()
+
+          # If line 5 already has csp-fix.js (or you're updating a previous injection), replace it;
+          # otherwise insert a brand-new line at line 5 (index 4).
+          if len(lines) >= 5 and "csp-fix.js" in lines[4]:
+              lines[4] = line_text
+          else:
+              lines.insert(4, line_text)
+
+          with open("index.html", "w", encoding="utf-8") as f:
+              f.write("\n".join(lines) + "\n")
+          EOF
+
+      - name: Commit patched index.html
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git diff --cached --quiet || git commit -m "Patch line 5 of index.html"
+          git push
